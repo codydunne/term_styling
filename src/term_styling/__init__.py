@@ -781,8 +781,9 @@ def progress(
         _LIVE.add(line)
         for item in items:
             yield item
-            line.done += 1
-            line.last = time.monotonic()
+            with _LIVE.lock:  # a draw from another thread must see both or neither
+                line.done += 1
+                line.last = time.monotonic()
             # Ten redraws a second at most: a tight loop should not spend its time here.
             _LIVE.draw(time.monotonic())
     finally:
