@@ -41,7 +41,7 @@ _T = TypeVar('_T')
 
 # A literal, not importlib.metadata, so a vendored copy carries its own version;
 # tests/ checks it against pyproject.toml.
-__version__ = '0.3.2'
+__version__ = '0.3.3'
 # Tier-1 characters the base SYMBOLS, divider(), and table() print. A stream whose
 # encoding cannot hold them (a Latin-1 locale, PYTHONIOENCODING=ascii) gets tier 0. Not
 # every one: only Unicode encodings hold these eight, and those hold the rest too, which
@@ -513,12 +513,14 @@ def _bar(
     columns: int,
     elapsed: float = 0.0,
     bar: Sequence[str] = ('━', '━'),
+    since: float = 0.0,
 ) -> str:
     """One progress line: `label ━━━━━━ 3/10 eta 0:07`, or `label 3 0:02` uncounted.
 
     The bar is dropped when it cannot fit, and before it the estimate; a label that
-    still does not fit is cut short. The estimate is the mean pace so far, shown once
-    an item has finished.
+    still does not fit is cut short. The estimate is the mean pace up to the last item
+    finished, shown once one has, less the `since` seconds spent on the item after it:
+    it counts down between items, and stops at 0:00 on one that runs long.
     """
     tail = f'{done}/{total}' if total else f'{done} {_clock(elapsed)}'
     # The count is kept whole, and one column spare (see below).
@@ -526,7 +528,8 @@ def _bar(
     parts = [label] if label else []
     if total:
         if 0 < done < total:
-            eta = f'{tail} eta {_clock(elapsed * (total - done) / done)}'
+            left = (elapsed - since) * (total - done) / done - since
+            eta = f'{tail} eta {_clock(max(0.0, left))}'
             # A line that wraps cannot be redrawn in place: the count matters more.
             if _width(' '.join([*parts, eta])) < columns:
                 tail = eta
@@ -550,7 +553,7 @@ class _Bar:
         self.label, self.total, self.tier = _one_line(label), total, t
         self.bar = bar
         self.done = 0
-        self.start = time.monotonic()
+        self.start = self.last = time.monotonic()  # last: when the latest item finished
 
 
 class _Above:
@@ -719,6 +722,7 @@ class _Live:
                     columns,
                     self.last - b.start,
                     b.bar,
+                    self.last - b.last,
                 )
                 + '\033[K'
                 for b in self.bars
@@ -777,7 +781,9 @@ def progress(
         _LIVE.add(line)
         for item in items:
             yield item
-            line.done += 1
+            with _LIVE.lock:  # a draw from another thread must see both or neither
+                line.done += 1
+                line.last = time.monotonic()
             # Ten redraws a second at most: a tight loop should not spend its time here.
             _LIVE.draw(time.monotonic())
     finally:

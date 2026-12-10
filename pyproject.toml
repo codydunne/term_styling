@@ -1,6 +1,6 @@
 [project]
 name = "term-styling"
-version = "0.3.2"
+version = "0.3.3"
 description = "Terminal output tiers for CLI scripts: plain ASCII when piped, color and OSC 8 links in a terminal, Nerd Font glyphs on request."
 readme = "README.md"
 license = "Apache-2.0"
@@ -26,6 +26,14 @@ dev = ["pytest>=8.3", "ruff==0.17.3", "ty==0.0.94"]
 [build-system]
 requires = ["uv_build>=0.11.0,<0.14"]
 build-backend = "uv_build"
+
+# Pinned here so uv.lock records the same options with or without a user-level uv.toml;
+# CI runs --locked and has none.
+[tool.uv]
+exclude-newer = "7 days"
+
+[tool.uv.exclude-newer-package]
+term-styling = false
 
 [tool.ruff]
 line-length = 88

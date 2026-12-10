@@ -1215,3 +1215,24 @@ def test_repository_urls_name_this_repository() -> None:
     assert 'Repository, https://github.com/codydunne/term_styling' in urls
     readme = (REPO / 'README.md').read_text(encoding='utf-8')
     assert set(re.findall(r'github\.com/codydunne/(\w+)', readme)) == {'term_styling'}
+
+
+def test_estimate_counts_down_between_items() -> None:
+    # 1 of 3 done in 2 s; 3 s into the next: 2 s an item, 4 s left, 3 of them spent.
+    assert term_styling._bar(1, 3, 'sync', 1, 18, 5, since=3) == 'sync 1/3 eta 0:01'
+    # An item running past the mean pace stops the estimate at 0:00 instead of going negative.
+    assert term_styling._bar(1, 3, 'sync', 1, 18, 9, since=7) == 'sync 1/3 eta 0:00'
+
+
+def test_progress_redrawn_mid_item_counts_down(
+    clock: Clock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for i in term_styling.progress(range(3), 'sync', tier_=1):
+        clock.now += 1
+        if i == 1:  # a redraw from outside the loop, as a refresh thread makes
+            term_styling._LIVE.draw()
+        clock.now += 1
+    err = capsys.readouterr().err
+    # First item done at 2 s: 2 s an item, 2 left. 1 s into the second: one second less.
+    assert ' 1/3 eta 0:04\033[K' in err
+    assert ' 1/3 eta 0:03\033[K' in err
