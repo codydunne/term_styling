@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 — 2026-12-10
+
+- `progress()`: the estimate counts down while an item runs, instead of climbing until it finishes. It is the mean pace up to the last finished item, less the time spent on the current one, and stops at 0:00 when an item runs past that pace. Only a redraw between items (a refresh thread calling it) shows the difference.
+
 ## 0.3.2 — 2026-11-19
 
 - Windows: a console that is not yet reading escapes (a legacy `conhost.exe` window) is switched to virtual-terminal processing (and processed output, which it needs) when a stream is given tier 1 or 2, and gets tier 0 if it refuses. Before, the escapes printed literally there. A character device that is no console (`NUL`, a serial port) gets tier 0 as well.
